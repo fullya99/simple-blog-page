@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #FFFBF5;
+  --color-foreground: #1a1a1a;
+  --color-retro-red: #E63946;
+  --color-retro-orange: #F77F00;
+  --color-retro-yellow: #FCBF49;
+  --color-retro-cream: #FFF8E7;
+  --color-retro-warm: #FDF0D5;
+  --color-retro-coral: #FF6B6B;
+  --color-retro-peach: #FFDAB9;
+  --color-azure: #0078D4;
+  --color-entra: #0097A7;
+  --color-intune: #7FBA00;
+  --color-m365: #D83B01;
+  --font-sans: var(--font-space-grotesk);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Retro noise texture overlay */
+.retro-noise {
+  position: relative;
+}
+.retro-noise::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Retro scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-retro-cream);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-retro-orange);
+  border: 2px solid var(--color-retro-cream);
+}
+
+/* Smooth scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Selection color */
+::selection {
+  background: var(--color-retro-yellow);
+  color: var(--color-foreground);
+}
