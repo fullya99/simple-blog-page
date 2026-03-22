@@ -1,0 +1,125 @@
+---
+title: "Azure Landing Zones : structurer son cloud dès le jour 1"
+excerpt: "Comment architecturer vos subscriptions, management groups et policies pour une gouvernance solide."
+ecosystem: cloud
+tags: [azure, governance, landing-zone, CAF]
+author: "Marc Dupont"
+date: "2026-03-21"
+readTime: "10 min"
+featured: false
+published: true
+---
+
+## Pourquoi une Landing Zone ?
+
+Déployer des ressources Azure sans structure, c'est comme construire une ville sans plan d'urbanisme. Ça fonctionne au début, puis ça devient ingérable.
+
+Une **Landing Zone** est un environnement pré-configuré qui fournit :
+- Une hiérarchie de management groups
+- Des policies de sécurité et de conformité
+- Un réseau hub-and-spoke
+- Une gestion centralisée des identités
+
+## L'architecture de référence
+
+```
+Tenant Root Group
+├── Platform
+│   ├── Management    (Log Analytics, Automation)
+│   ├── Identity      (Entra ID, Domain Controllers)
+│   └── Connectivity  (Hub VNet, Firewall, DNS)
+├── Landing Zones
+│   ├── Production
+│   │   ├── Sub-Prod-App1
+│   │   └── Sub-Prod-App2
+│   └── Non-Production
+│       ├── Sub-Dev-App1
+│       └── Sub-Staging-App1
+├── Sandbox
+│   └── Sub-Sandbox-Team1
+└── Decommissioned
+```
+
+## Les Azure Policies indispensables
+
+Voici le top 5 des policies à activer immédiatement :
+
+```json title="policy-enforce-tags.json"
+{
+  "displayName": "Require CostCenter tag",
+  "policyType": "Custom",
+  "mode": "Indexed",
+  "policyRule": {
+    "if": {
+      "field": "tags['CostCenter']",
+      "exists": "false"
+    },
+    "then": {
+      "effect": "deny"
+    }
+  }
+}
+```
+
+### Les 5 policies essentielles
+
+1. **Require tags** — Pas de déploiement sans `CostCenter` et `Owner`
+2. **Allowed locations** — Restreindre les régions (France Central, West Europe)
+3. **Allowed VM SKUs** — Éviter les VM `Standard_M` en dev
+4. **Deny public IP** — Pas d'IP publique sans exception explicite
+5. **Enforce HTTPS** — Storage accounts en HTTPS only
+
+## Déployer avec Terraform
+
+```hcl title="main.tf"
+module "enterprise_scale" {
+  source  = "Azure/caf-enterprise-scale/azurerm"
+  version = "~> 6.0"
+
+  default_location = "francecentral"
+
+  root_parent_id = data.azurerm_client_config.current.tenant_id
+  root_id        = "contoso"
+  root_name      = "Contoso"
+
+  deploy_management_resources = true
+  deploy_identity_resources   = true
+  deploy_connectivity_resources = true
+}
+```
+
+## Le réseau Hub-and-Spoke
+
+```
+                    ┌─────────────────┐
+                    │   Hub VNet      │
+                    │  10.0.0.0/16    │
+                    │                 │
+                    │ ┌─────────────┐ │
+                    │ │ Azure FW    │ │
+                    │ │ 10.0.1.0/24 │ │
+                    │ └─────────────┘ │
+                    │ ┌─────────────┐ │
+                    │ │ VPN Gateway │ │
+                    │ │ 10.0.2.0/24 │ │
+                    │ └─────────────┘ │
+                    └───────┬─────────┘
+                            │ Peering
+               ┌────────────┼────────────┐
+               │            │            │
+        ┌──────┴──────┐ ┌──┴────────┐ ┌─┴───────────┐
+        │ Spoke Prod  │ │ Spoke Dev │ │ Spoke Stage  │
+        │ 10.1.0.0/16 │ │10.2.0.0/16│ │10.3.0.0/16  │
+        └─────────────┘ └───────────┘ └──────────────┘
+```
+
+## Checklist de démarrage
+
+- [ ] Créer la hiérarchie de management groups
+- [ ] Assigner les policies au niveau racine
+- [ ] Déployer le réseau hub avec Azure Firewall
+- [ ] Configurer les diagnostics vers Log Analytics
+- [ ] Activer Microsoft Defender for Cloud
+- [ ] Documenter les conventions de nommage
+
+La Landing Zone n'est pas un one-shot. C'est un **framework vivant** qui évolue avec votre organisation.

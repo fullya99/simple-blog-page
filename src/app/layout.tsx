@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/layout/theme-provider";
+import { Header } from "@/components/layout/header";
+import { Footer } from "@/components/layout/footer";
+import { KeyboardNav } from "@/components/layout/keyboard-nav";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-geist-mono",
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "CloudOps Weekly — Azure · Entra · Intune · M365",
+  title: {
+    default: "/dev/learn — by Cloud Assistant",
+    template: "%s | /dev/learn",
+  },
   description:
-    "Le blog retro-moderne pour les passionnés du cloud Microsoft. Articles sur Azure, Entra ID, Intune et Microsoft 365.",
+    "Le blog tech pour apprendre le cloud, Linux, Windows, DevOps et la cybersécurité. Un article par jour, expliqué simplement.",
+  metadataBase: new URL("https://cloud-assistant.fr"),
 };
 
 export default function RootLayout({
@@ -26,9 +34,17 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        <ThemeProvider>
+          <KeyboardNav />
+          <Header />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

@@ -1,0 +1,141 @@
+---
+title: "Conditional Access : les 10 policies à déployer immédiatement"
+excerpt: "MFA pour les admins c'est bien, mais ça ne suffit plus. Voici les Conditional Access policies essentielles pour sécuriser votre tenant."
+ecosystem: microsoft
+tags: [entra-id, conditional-access, MFA, zero-trust]
+author: "Emma Blanc"
+date: "2026-03-18"
+readTime: "7 min"
+featured: false
+published: true
+---
+
+## Zero Trust commence ici
+
+Conditional Access est le **moteur de décision** de votre stratégie Zero Trust dans Microsoft 365. Chaque accès est évalué selon : qui, depuis où, avec quel appareil, vers quelle ressource.
+
+## Les 10 policies essentielles
+
+### 1. MFA pour tous les admins
+
+La plus critique. Aucun compte admin ne devrait fonctionner sans MFA.
+
+```
+Who:      Directory roles (Global Admin, Exchange Admin, etc.)
+Target:   All cloud apps
+Grant:    Require MFA + Require compliant device
+```
+
+### 2. MFA pour tous les utilisateurs
+
+Déployez avec **staged rollout** pour éviter le chaos.
+
+```
+Who:      All users (exclude break-glass accounts)
+Target:   All cloud apps
+Grant:    Require MFA
+Exclude:  Emergency access accounts (2 minimum)
+```
+
+### 3. Bloquer l'authentification legacy
+
+Les protocoles legacy (IMAP, SMTP, POP3) ne supportent pas le MFA. **Bloquez-les.**
+
+```
+Who:      All users
+Target:   All cloud apps
+Conditions: Client apps = Exchange ActiveSync, Other clients
+Grant:    Block access
+```
+
+### 4. Exiger des appareils conformes
+
+```
+Who:      All users
+Target:   Office 365
+Conditions: Device platforms = Windows, macOS, iOS, Android
+Grant:    Require device to be marked as compliant
+```
+
+### 5. Bloquer les pays à risque
+
+```
+Who:      All users
+Target:   All cloud apps
+Conditions: Locations = All locations EXCEPT named locations (France, etc.)
+Grant:    Block access
+```
+
+### 6. Protection contre le token theft
+
+Nouvelle fonctionnalité 2025 : détection de rejeu de token.
+
+```
+Who:      All users
+Target:   All cloud apps
+Session:  Sign-in frequency = Every time
+          Token protection = Require
+Conditions: Sign-in risk = High
+```
+
+### 7. Accès limité en mobilité
+
+```
+Who:      All users
+Target:   Office 365
+Conditions: Device platforms = iOS, Android
+            Device state = Not compliant
+Grant:    Allow access
+Session:  App enforced restrictions
+          → Limite à la version web, pas de téléchargement
+```
+
+### 8. Admin depuis Privileged Access Workstation uniquement
+
+```
+Who:      Directory roles (all admin roles)
+Target:   Azure Management, Microsoft Admin Portals
+Conditions: Device filter = device.isCompliant -eq True
+            AND device.extensionAttribute1 -eq "PAW"
+Grant:    Require all controls
+```
+
+### 9. Forcer la réévaluation après risque
+
+```
+Who:      All users
+Target:   All cloud apps
+Conditions: User risk = High
+Grant:    Require password change + Require MFA
+```
+
+### 10. Report-only d'abord
+
+**Toujours** déployer en mode report-only pendant 2 semaines avant d'activer.
+
+```powershell
+# Vérifier l'impact avant activation
+Connect-MgGraph -Scopes "Policy.Read.All"
+Get-MgIdentityConditionalAccessPolicy |
+    Where-Object { $_.State -eq "enabledForReportingButNotEnforced" } |
+    Select-Object DisplayName, State
+```
+
+## Les comptes break-glass
+
+**Obligatoires.** Deux comptes d'urgence exclus de TOUTES les policies :
+
+- `emergency-access-01@contoso.com` — MFA avec FIDO2 dans un coffre
+- `emergency-access-02@contoso.com` — MFA avec numéro de téléphone dédié
+
+Testez-les chaque mois.
+
+## Ordre de déploiement recommandé
+
+1. Report-only sur toutes les policies (2 semaines)
+2. Activer #1 (MFA admins) + #3 (block legacy auth)
+3. Activer #2 (MFA tous) avec staged rollout
+4. Activer #5 (geo-block) + #9 (risk-based)
+5. Activer le reste
+
+Le Conditional Access est un **processus continu**. Auditez vos policies chaque trimestre avec le workbook "Conditional Access Insights" dans Azure AD.

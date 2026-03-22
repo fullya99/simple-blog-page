@@ -1,0 +1,125 @@
+---
+title: "Active Directory : 10 bonnes pratiques pour un AD sain"
+excerpt: "GPO, tiering, LAPS, comptes de service — les fondamentaux pour un Active Directory solide et sécurisé."
+ecosystem: windows
+tags: [active-directory, GPO, security, windows-server]
+author: "Thomas Petit"
+date: "2026-03-19"
+readTime: "9 min"
+featured: false
+published: true
+---
+
+## L'AD est le coeur de votre SI
+
+Si Active Directory tombe, tout tombe : authentification, GPO, DNS interne, accès aux fichiers. Et pourtant, la majorité des AD en production ont des années de dette technique.
+
+## 1. Le modèle de tiering
+
+Le principe : **un compte admin ne doit jamais toucher un tier inférieur à celui auquel il est destiné.**
+
+```
+  TIER 0 — Domain Controllers, Entra Connect, PKI
+     ↑ Les comptes T0 ne se connectent JAMAIS sur un poste utilisateur
+
+  TIER 1 — Serveurs (applications, fichiers, SQL)
+     ↑ Les comptes T1 n'administrent pas les DC
+
+  TIER 2 — Postes de travail, utilisateurs
+     ↑ Les comptes T2 n'ont aucun droit sur les serveurs
+```
+
+En pratique, créez des OUs dédiées :
+
+```powershell
+# Structure OU recommandée
+New-ADOrganizationalUnit -Name "Tier0" -Path "DC=contoso,DC=com"
+New-ADOrganizationalUnit -Name "Tier1" -Path "DC=contoso,DC=com"
+New-ADOrganizationalUnit -Name "Tier2" -Path "DC=contoso,DC=com"
+
+# Comptes admin séparés
+New-ADUser -Name "adm-t0-jean" -Path "OU=Admins,OU=Tier0,DC=contoso,DC=com"
+New-ADUser -Name "adm-t1-jean" -Path "OU=Admins,OU=Tier1,DC=contoso,DC=com"
+```
+
+## 2. LAPS : en finir avec les mots de passe admin locaux identiques
+
+```powershell
+# Installer Windows LAPS
+Update-LapsADSchema
+
+# Configurer via GPO
+# Computer Configuration > Administrative Templates > LAPS
+# - Enable local admin password management: Enabled
+# - Password complexity: Large letters + small letters + numbers + specials
+# - Password length: 20
+# - Password age: 30 days
+```
+
+## 3. GPO : les policies essentielles
+
+```powershell title="audit-gpo.ps1"
+# Vérifier les GPO liées au domaine
+Get-GPO -All | ForEach-Object {
+    $links = Get-GPOReport -Guid $_.Id -ReportType XML
+    [PSCustomObject]@{
+        Name = $_.DisplayName
+        Status = $_.GpoStatus
+        Modified = $_.ModificationTime
+    }
+} | Sort-Object Modified -Descending | Format-Table
+```
+
+### Les 5 GPO incontournables
+
+1. **Password policy** — 14 caractères minimum, historique de 24
+2. **Account lockout** — 5 tentatives, lockout 30 min
+3. **Audit policy** — Activer l'audit sur les logon, les changements de groupe, et les accès aux objets
+4. **Restricted groups** — Contrôler qui est dans `Domain Admins`
+5. **Software Restriction** — AppLocker ou WDAC
+
+## 4. Surveiller les groupes sensibles
+
+```powershell title="monitor-admins.ps1"
+$criticalGroups = @(
+    "Domain Admins",
+    "Enterprise Admins",
+    "Schema Admins",
+    "Administrators"
+)
+
+foreach ($group in $criticalGroups) {
+    $members = Get-ADGroupMember -Identity $group -Recursive
+    Write-Host "`n=== $group ===" -ForegroundColor Yellow
+    $members | Select-Object Name, SamAccountName, ObjectClass |
+        Format-Table -AutoSize
+}
+```
+
+## 5. Nettoyage régulier
+
+```powershell
+# Comptes inactifs depuis 90 jours
+$threshold = (Get-Date).AddDays(-90)
+Get-ADUser -Filter {LastLogonDate -lt $threshold -and Enabled -eq $true} |
+    Select-Object Name, LastLogonDate |
+    Sort-Object LastLogonDate
+
+# Ordinateurs inactifs
+Get-ADComputer -Filter {LastLogonDate -lt $threshold} -Properties LastLogonDate |
+    Select-Object Name, LastLogonDate |
+    Sort-Object LastLogonDate
+```
+
+## Checklist santé AD
+
+- [ ] Tiering model en place
+- [ ] LAPS déployé sur tous les postes
+- [ ] Pas plus de 5 Domain Admins
+- [ ] Audit des logon activé
+- [ ] GPO de password policy > 14 chars
+- [ ] Comptes de service en gMSA
+- [ ] Sauvegardes AD testées (restauration)
+- [ ] Entra Connect à jour
+
+Un AD sain, c'est un AD audité **régulièrement**. Planifiez un health check trimestriel avec `dcdiag` et `repadmin`.

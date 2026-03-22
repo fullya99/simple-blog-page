@@ -1,0 +1,123 @@
+---
+title: "Docker Multi-Stage Builds : réduire ses images de 90%"
+excerpt: "Vos images Docker font 1.2 Go ? Avec les multi-stage builds, on descend à 50 Mo. Voici comment."
+ecosystem: devops
+tags: [docker, containers, optimisation]
+author: "Sarah Chen"
+date: "2026-03-22"
+readTime: "8 min"
+featured: true
+published: true
+---
+
+## Le problème : des images obèses
+
+La plupart des images Docker en production sont bien trop lourdes. On installe les dépendances de build, les compilateurs, les outils de debug... et tout ça finit dans l'image finale.
+
+```dockerfile title="Dockerfile classique (ne faites pas ça)"
+FROM node:20
+WORKDIR /app
+COPY . .
+RUN npm ci
+RUN npm run build
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+Résultat : **1.2 Go** pour une app Next.js. L'image inclut npm, le code source, les devDependencies, et même le cache de build.
+
+## La solution : les multi-stage builds
+
+L'idée est simple : **séparer le build du runtime**. On utilise une première image pour compiler, puis on copie uniquement le résultat dans une image minimale.
+
+```dockerfile title="Dockerfile optimisé"
+# Stage 1: Build
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# Stage 2: Runtime
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=builder /app/next.config.js ./
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+Résultat : **~120 Mo**. On a déjà divisé par 10.
+
+## Aller plus loin avec distroless
+
+Pour les applications qui n'ont pas besoin d'un shell, on peut utiliser les images **distroless** de Google :
+
+```dockerfile title="Avec distroless"
+FROM gcr.io/distroless/nodejs20-debian12
+WORKDIR /app
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/static ./.next/static
+
+EXPOSE 3000
+CMD ["server.js"]
+```
+
+Résultat : **~50 Mo**. Plus de shell, plus d'outils système, surface d'attaque minimale.
+
+## Comparatif
+
+| Approche | Taille | Sécurité | Debug |
+|----------|--------|----------|-------|
+| `node:20` | 1.2 Go | Basse | Facile |
+| `node:20-alpine` multi-stage | 120 Mo | Moyenne | Possible |
+| `distroless` | 50 Mo | Haute | Difficile |
+
+## Bonnes pratiques
+
+### 1. Ordonnez vos layers intelligemment
+
+Le cache Docker fonctionne par couche. Placez les opérations qui changent rarement **en premier** :
+
+```dockerfile
+# ✅ Bon : package.json change rarement
+COPY package*.json ./
+RUN npm ci
+COPY . .
+
+# ❌ Mauvais : invalide le cache à chaque changement
+COPY . .
+RUN npm ci
+```
+
+### 2. Utilisez `.dockerignore`
+
+```text title=".dockerignore"
+node_modules
+.next
+.git
+*.md
+```
+
+### 3. Scannez vos images
+
+```bash
+# Avec Trivy
+trivy image mon-app:latest
+
+# Avec Docker Scout
+docker scout cves mon-app:latest
+```
+
+## Conclusion
+
+Les multi-stage builds sont la technique la plus rentable pour optimiser vos images Docker. En 10 minutes de refactoring, vous divisez la taille par 10 et améliorez la sécurité.
+
+La règle est simple : **ne mettez dans l'image finale que ce qui est nécessaire au runtime.**

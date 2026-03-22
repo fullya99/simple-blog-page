@@ -1,0 +1,176 @@
+---
+title: "Hardening Debian 12 : le guide de sécurisation complet"
+excerpt: "SSH, firewall, kernel, audit — les 15 étapes pour transformer un Debian stock en serveur durci."
+ecosystem: linux
+tags: [debian, security, hardening, ssh]
+author: "Julie Martin"
+date: "2026-03-20"
+readTime: "12 min"
+featured: false
+published: true
+---
+
+## Pourquoi hardener ?
+
+Un Debian fraîchement installé est fonctionnel, mais pas sécurisé. Les paramètres par défaut privilégient la compatibilité, pas la sécurité. En production, c'est inacceptable.
+
+## 1. Mises à jour automatiques
+
+```bash
+apt update && apt upgrade -y
+apt install unattended-upgrades apt-listchanges
+dpkg-reconfigure -plow unattended-upgrades
+```
+
+Vérifiez la config :
+
+```bash title="/etc/apt/apt.conf.d/50unattended-upgrades"
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+```
+
+## 2. SSH : la porte d'entrée
+
+```bash title="/etc/ssh/sshd_config.d/hardening.conf"
+# Désactiver le login root
+PermitRootLogin no
+
+# Clés uniquement, pas de mot de passe
+PasswordAuthentication no
+PubkeyAuthentication yes
+
+# Limiter les utilisateurs
+AllowUsers deploy admin
+
+# Changer le port (optionnel mais efficace)
+Port 2222
+
+# Timeout pour les sessions inactives
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# Algorithmes modernes uniquement
+KexAlgorithms curve25519-sha256
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
+MACs hmac-sha2-512-etm@openssh.com
+```
+
+Redémarrez : `systemctl restart sshd`
+
+## 3. Firewall avec nftables
+
+```bash title="/etc/nftables.conf"
+#!/usr/sbin/nft -f
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Loopback
+        iif "lo" accept
+
+        # Established connections
+        ct state established,related accept
+
+        # ICMP (ping)
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+
+        # SSH
+        tcp dport 2222 ct state new limit rate 3/minute accept
+
+        # HTTP/HTTPS
+        tcp dport { 80, 443 } accept
+
+        # Log dropped
+        log prefix "[nftables-drop] " counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+```
+
+Activez :
+
+```bash
+systemctl enable nftables
+systemctl start nftables
+```
+
+## 4. Paramètres kernel
+
+```bash title="/etc/sysctl.d/99-hardening.conf"
+# Désactiver le routage IP
+net.ipv4.ip_forward = 0
+
+# Protections réseau
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.tcp_syncookies = 1
+
+# ASLR
+kernel.randomize_va_space = 2
+
+# Restreindre dmesg
+kernel.dmesg_restrict = 1
+
+# Restreindre les core dumps
+fs.suid_dumpable = 0
+```
+
+Appliquez : `sysctl --system`
+
+## 5. Audit avec auditd
+
+```bash
+apt install auditd
+
+# Règles de base
+cat >> /etc/audit/rules.d/hardening.rules << 'EOF'
+# Surveiller les modifications de compte
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+
+# Surveiller sudo
+-w /var/log/auth.log -p wa -k auth
+-w /etc/sudoers -p wa -k sudoers
+
+# Surveiller les modifications système
+-w /sbin/insmod -p x -k modules
+-w /sbin/modprobe -p x -k modules
+EOF
+
+systemctl restart auditd
+```
+
+## Checklist rapide
+
+| Étape | Commande de vérification |
+|-------|-------------------------|
+| Updates auto | `systemctl status unattended-upgrades` |
+| SSH hardened | `sshd -T \| grep -i password` |
+| Firewall actif | `nft list ruleset` |
+| Kernel hardened | `sysctl -a \| grep randomize` |
+| Audit actif | `systemctl status auditd` |
+| Pas de root SSH | `grep PermitRoot /etc/ssh/sshd_config.d/*` |
+
+Un serveur durci n'est jamais "fini". Planifiez des audits réguliers avec `lynis` :
+
+```bash
+apt install lynis
+lynis audit system
+```

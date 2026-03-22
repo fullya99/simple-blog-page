@@ -1,66 +1,89 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #FFFBF5;
-  --color-foreground: #1a1a1a;
-  --color-retro-red: #E63946;
-  --color-retro-orange: #F77F00;
-  --color-retro-yellow: #FCBF49;
-  --color-retro-cream: #FFF8E7;
-  --color-retro-warm: #FDF0D5;
-  --color-retro-coral: #FF6B6B;
-  --color-retro-peach: #FFDAB9;
-  --color-azure: #0078D4;
-  --color-entra: #0097A7;
-  --color-intune: #7FBA00;
-  --color-m365: #D83B01;
-  --font-sans: var(--font-space-grotesk);
-  --font-mono: var(--font-geist-mono);
+  /* ─── Dark-first terminal palette ─── */
+  --color-bg-primary: #0d1117;
+  --color-bg-secondary: #161b22;
+  --color-bg-tertiary: #21262d;
+  --color-bg-hover: #292e36;
+  --color-border: #30363d;
+  --color-border-subtle: #21262d;
+
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #8b949e;
+  --color-text-muted: #484f58;
+  --color-text-link: #58a6ff;
+
+  --color-accent: #58a6ff;
+  --color-accent-soft: rgba(88, 166, 255, 0.15);
+  --color-success: #3fb950;
+  --color-warning: #d29922;
+  --color-danger: #f85149;
+
+  /* Ecosystem colors */
+  --color-eco-cloud: #58a6ff;
+  --color-eco-microsoft: #9b6dff;
+  --color-eco-linux: #f97316;
+  --color-eco-windows: #3b82f6;
+  --color-eco-devops: #10b981;
+  --color-eco-cyber: #ef4444;
+
+  /* Typography */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
-body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+/* ─── Light theme overrides ─── */
+[data-theme="light"] {
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f6f8fa;
+  --color-bg-tertiary: #eaeef2;
+  --color-bg-hover: #e2e6ea;
+  --color-border: #d0d7de;
+  --color-border-subtle: #eaeef2;
+
+  --color-text-primary: #1f2328;
+  --color-text-secondary: #656d76;
+  --color-text-muted: #8b949e;
+  --color-text-link: #0969da;
+
+  --color-accent: #0969da;
+  --color-accent-soft: rgba(9, 105, 218, 0.1);
 }
 
-/* Retro noise texture overlay */
-.retro-noise {
-  position: relative;
-}
-.retro-noise::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Retro scrollbar */
-::-webkit-scrollbar {
-  width: 10px;
-}
-::-webkit-scrollbar-track {
-  background: var(--color-retro-cream);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-retro-orange);
-  border: 2px solid var(--color-retro-cream);
-}
-
-/* Smooth scroll */
+/* ─── Base styles ─── */
 html {
   scroll-behavior: smooth;
 }
 
-/* Selection color */
-::selection {
-  background: var(--color-retro-yellow);
-  color: var(--color-foreground);
+body {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-feature-settings: "ss01", "ss02", "cv01";
 }
 
-/* Reduced motion */
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* ─── Reduced motion ─── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -68,4 +91,82 @@ html {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ─── Code blocks (rehype-pretty-code) ─── */
+[data-rehype-pretty-code-figure] {
+  position: relative;
+  margin: 1.5rem 0;
+}
+
+[data-rehype-pretty-code-figure] pre {
+  padding: 1rem 1.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary) !important;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+[data-rehype-pretty-code-figure] code {
+  font-family: var(--font-mono);
+  display: grid;
+}
+
+[data-rehype-pretty-code-figure] [data-line] {
+  padding: 0 0.25rem;
+}
+
+[data-rehype-pretty-code-figure] [data-highlighted-line] {
+  background: var(--color-accent-soft);
+  border-left: 2px solid var(--color-accent);
+  margin-left: -1.25rem;
+  padding-left: calc(1.25rem - 2px);
+  margin-right: -1.25rem;
+  padding-right: 1.25rem;
+}
+
+[data-rehype-pretty-code-title] {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--color-bg-tertiary);
+}
+
+[data-rehype-pretty-code-title] + pre {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* Inline code */
+:not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.15em 0.4em;
+  border-radius: 0.25rem;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+}
+
+/* ─── Prose overrides for article content ─── */
+.prose-devlearn {
+  --tw-prose-body: var(--color-text-primary);
+  --tw-prose-headings: var(--color-text-primary);
+  --tw-prose-links: var(--color-text-link);
+  --tw-prose-bold: var(--color-text-primary);
+  --tw-prose-counters: var(--color-text-secondary);
+  --tw-prose-bullets: var(--color-text-muted);
+  --tw-prose-hr: var(--color-border);
+  --tw-prose-quotes: var(--color-text-secondary);
+  --tw-prose-quote-borders: var(--color-border);
+  --tw-prose-captions: var(--color-text-secondary);
+  --tw-prose-code: var(--color-text-primary);
+  --tw-prose-th-borders: var(--color-border);
+  --tw-prose-td-borders: var(--color-border-subtle);
 }
