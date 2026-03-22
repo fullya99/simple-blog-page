@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Clock, ArrowRight, Sparkles, Zap, ChevronDown } from "lucide-react";
 import Image from "next/image";
@@ -115,7 +115,7 @@ const ARTICLES: Article[] = [
     author: "Nadia Kowalski",
     date: "1 mars 2026",
     readTime: "8 min",
-    image: "https://images.unsplash.com/photo-1568702846914-96b305d2uj68?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1568702846914-96b305d2aaef?w=800&q=80",
     tags: ["SharePoint", "AI", "ECM"],
   },
   {
@@ -193,7 +193,7 @@ function RetroHeader() {
       <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-retro-red rounded-full flex items-center justify-center">
-            <Zap className="w-5 h-5 text-white" />
+            <Zap className="w-5 h-5 text-white" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight leading-none">
@@ -205,7 +205,7 @@ function RetroHeader() {
           </div>
         </div>
         <div className="hidden sm:flex items-center gap-1 font-mono text-xs text-foreground/40">
-          <Sparkles className="w-3 h-3" />
+          <Sparkles className="w-3 h-3" aria-hidden="true" />
           <span>12 articles</span>
         </div>
       </div>
@@ -275,10 +275,11 @@ function SearchBar({
 }) {
   return (
     <div className="relative">
-      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground/30" />
+      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground/30" aria-hidden="true" />
       <input
         type="text"
         placeholder="Rechercher un article..."
+        aria-label="Rechercher un article"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full pl-12 pr-4 py-3.5 bg-white border-[3px] border-foreground rounded-2xl text-base font-medium placeholder:text-foreground/30 focus:outline-none focus:border-retro-orange transition-colors"
@@ -286,6 +287,7 @@ function SearchBar({
       {value && (
         <button
           onClick={() => onChange("")}
+          aria-label="Effacer la recherche"
           className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-foreground/40 hover:text-foreground transition-colors"
         >
           ESC
@@ -303,13 +305,14 @@ function CategoryFilters({
   onChange: (c: Category) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par catégorie">
       {CATEGORIES.map((cat) => {
         const isActive = active === cat.key;
         return (
           <motion.button
             key={cat.key}
             onClick={() => onChange(cat.key)}
+            aria-pressed={isActive}
             whileTap={{ scale: 0.95 }}
             className={`
               relative px-4 py-2 rounded-xl text-sm font-bold border-[2.5px] transition-all duration-200
@@ -355,7 +358,11 @@ function ArticleCard({ article, index }: { article: Article; index: number }) {
         ease: [0.22, 1, 0.36, 1],
       }}
       whileHover={{ y: -4 }}
-      className="group cursor-pointer"
+      tabIndex={0}
+      role="link"
+      aria-label={article.title}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); } }}
+      className="group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-retro-orange focus-visible:ring-offset-2 rounded-2xl"
     >
       <div className="bg-white border-[3px] border-foreground rounded-2xl overflow-hidden shadow-[6px_6px_0px_0px] shadow-foreground/10 hover:shadow-[8px_8px_0px_0px] hover:shadow-retro-orange/20 transition-all duration-300">
         {/* Image */}
@@ -414,7 +421,7 @@ function ArticleCard({ article, index }: { article: Article; index: number }) {
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-foreground/40">
-              <Clock className="w-3 h-3" />
+              <Clock className="w-3 h-3" aria-hidden="true" />
               <span className="text-[11px] font-mono">{article.readTime}</span>
             </div>
           </div>
@@ -425,7 +432,7 @@ function ArticleCard({ article, index }: { article: Article; index: number }) {
           <span className="text-xs font-bold text-foreground/40 group-hover:text-retro-orange transition-colors">
             Lire l&apos;article
           </span>
-          <ArrowRight className="w-4 h-4 text-foreground/30 group-hover:text-retro-orange group-hover:translate-x-1 transition-all" />
+          <ArrowRight className="w-4 h-4 text-foreground/30 group-hover:text-retro-orange group-hover:translate-x-1 transition-all" aria-hidden="true" />
         </div>
       </div>
     </motion.article>
@@ -442,7 +449,7 @@ function LoadMoreButton({ onClick, loading }: { onClick: () => void; loading: bo
       {loading ? (
         <span className="animate-spin w-4 h-4 border-2 border-foreground/20 border-t-foreground rounded-full" />
       ) : (
-        <ChevronDown className="w-4 h-4" />
+        <ChevronDown className="w-4 h-4" aria-hidden="true" />
       )}
       {loading ? "Chargement..." : "Voir plus d'articles"}
     </motion.button>
@@ -457,7 +464,7 @@ function RetroFooter() {
         <div className="bg-white border-[3px] border-foreground rounded-2xl p-8 shadow-[6px_6px_0px_0px] shadow-foreground/10 mb-10">
           <div className="max-w-xl mx-auto text-center">
             <div className="inline-flex items-center justify-center w-12 h-12 bg-retro-red rounded-xl mb-4">
-              <Sparkles className="w-6 h-6 text-white" />
+              <Sparkles className="w-6 h-6 text-white" aria-hidden="true" />
             </div>
             <h3 className="text-2xl font-bold mb-2">Restez à la page</h3>
             <p className="text-sm text-foreground/50 mb-6">
@@ -467,6 +474,7 @@ function RetroFooter() {
               <input
                 type="email"
                 placeholder="votre@email.com"
+                aria-label="Adresse email pour la newsletter"
                 className="flex-1 px-4 py-3 border-[3px] border-foreground rounded-xl text-sm font-medium placeholder:text-foreground/30 focus:outline-none focus:border-retro-orange transition-colors"
               />
               <button className="px-6 py-3 bg-retro-red text-white font-bold text-sm rounded-xl border-[3px] border-foreground hover:bg-retro-orange transition-colors shadow-[3px_3px_0px_0px] shadow-foreground/20 active:shadow-none active:translate-x-[3px] active:translate-y-[3px]">
@@ -555,12 +563,13 @@ export default function Home() {
           </div>
           <div className="flex items-center justify-between gap-4">
             <CategoryFilters active={activeCategory} onChange={setActiveCategory} />
-            <span className="hidden sm:block text-xs font-mono text-foreground/40 whitespace-nowrap">
+            <span className="hidden sm:block text-xs font-mono text-foreground/40 whitespace-nowrap" role="status" aria-live="polite">
               {filtered.length} article{filtered.length > 1 ? "s" : ""}
             </span>
           </div>
         </div>
 
+        <h2 className="sr-only">Articles</h2>
         {/* Articles grid */}
         <AnimatePresence mode="wait">
           {visible.length > 0 ? (
@@ -584,7 +593,7 @@ export default function Home() {
               className="text-center py-20"
             >
               <div className="inline-flex items-center justify-center w-16 h-16 bg-retro-cream rounded-2xl border-[3px] border-foreground/10 mb-4">
-                <Search className="w-7 h-7 text-foreground/30" />
+                <Search className="w-7 h-7 text-foreground/30" aria-hidden="true" />
               </div>
               <h3 className="text-xl font-bold mb-2">Aucun article trouvé</h3>
               <p className="text-sm text-foreground/50">
